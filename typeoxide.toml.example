@@ -1,0 +1,56 @@
+# TypeOxide Configuration File
+# Location: ~/.config/typeoxide/config.toml
+# (created automatically with these defaults on first run)
+#
+# Every option is optional; anything left out uses the default shown here.
+# Settings changed from the tray menu are written back to this file.
+# After editing by hand, choose "Reload config" in the tray menu.
+# See CONFIG.md for details.
+
+# Play sounds at all (tray: left click toggles)
+enabled = true
+
+# Soundpack to play:
+#   "default"                      the sound built into typeoxide
+#   "<folder or zip name>"         a pack in one of the soundpack folders (see `typeoxide --list`)
+#   "/absolute/path/to/pack"       a pack folder or .zip anywhere
+soundpack = "default"
+
+# Volume in percent, 0-100 (tray: scroll over the icon)
+volume = 50
+
+# Cut every key sound to at most this many milliseconds; 0 = play the original length
+max_duration_ms = 0
+
+# Also play a sound when a key is released (the built-in sound and packs with
+# release sounds)
+keyup_sounds = true
+
+# For keys the sound pack has no release sound for, use TypeOxide's own
+fill_release_sounds = true
+
+# Start at login (writes/removes ~/.config/autostart/typeoxide.desktop)
+autostart = true
+
+# Go quiet while any application is recording from a microphone (calls, recordings)
+mute_on_mic = true
+
+# A keyboard shortcut toggles mute
+mute_hotkey = true
+
+# The shortcut: Ctrl / Alt / Shift / Super + a key (A-Z, 0-9, F1-F24, Space, ...).
+# Needs Ctrl, Alt or Super.
+mute_shortcut = "Ctrl+Alt+M"
+
+# Settings window theme: "system", "light" or "dark"
+theme = "system"
+
+# Extra folders to search for soundpacks, searched before the standard ones:
+#   ~/.local/share/typeoxide/soundpacks
+#   ~/.local/share/mechvibes/soundpacks/keyboard   (Mechvibes 3)
+#   ~/mechvibes_custom                             (Mechvibes 2)
+soundpack_dirs = []
+
+
+# Display names chosen with "Rename" in the settings window, by soundpack id
+[pack_names]

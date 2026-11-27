@@ -1,0 +1,120 @@
+# Push a tag like v1.0.0 to build and publish a GitHub release:
+#   - typeoxide-<version>-<arch>-linux.tar.gz   (binary + docs + desktop entry)
+#   - typeoxide-<version>-<arch>-linux          (bare executable)
+#   - typeoxide_<version>-1_<amd64|arm64>.deb   (Debian / Ubuntu)
+#   - typeoxide-<version>-1.<x86_64|aarch64>.rpm (Fedora / openSUSE / RHEL)
+#   - SHA256SUMS
+# Release notes are the tag's section of CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Ubuntu 22.04 runners: binaries need glibc >= 2.35
+          # (Ubuntu 22.04+, Debian 12+, Fedora 36+, openSUSE Leap 15.5+ / Tumbleweed).
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches Cargo.toml and CHANGELOG.md
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          if [ "$tag" != "$cargo_version" ]; then
+            echo "::error::Tag v$tag does not match Cargo.toml version $cargo_version"
+            exit 1
+          fi
+          .github/scripts/changelog-section.sh "$tag" > /dev/null
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.arch }}
+
+      - name: Install packaging tools
+        run: cargo install --locked cargo-deb cargo-generate-rpm
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          name="typeoxide-${VERSION}-${ARCH}-linux"
+          mkdir -p dist "staging/${name}"
+
+          # Bare executable and tarball
+          cp target/release/typeoxide "dist/${name}"
+          cp target/release/typeoxide README.md CHANGELOG.md CONFIG.md LICENSE.md \
+             typeoxide.toml.example packaging/typeoxide.desktop "staging/${name}/"
+          tar -C staging -czf "dist/${name}.tar.gz" "${name}"
+
+          # .deb and .rpm (reuse the binary built above)
+          cargo deb --no-build --no-strip --output dist/
+          cargo generate-rpm --output dist/
+
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Release notes and checksums
+        id: notes
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          .github/scripts/changelog-section.sh "$version" > release-notes.md
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat release-notes.md
+          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: TypeOxide ${{ github.ref_name }}
+          body_path: release-notes.md
+          prerelease: ${{ steps.notes.outputs.prerelease == 'true' }}
+          files: dist/*
+          fail_on_unmatched_files: true

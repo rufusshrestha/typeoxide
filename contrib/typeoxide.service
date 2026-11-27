@@ -1,0 +1,17 @@
+# Optional alternative to the built-in XDG autostart ("Start at login" in the tray).
+# Install:  cp contrib/typeoxide.service ~/.config/systemd/user/
+#           systemctl --user daemon-reload && systemctl --user enable --now typeoxide
+# Once installed, the "Start at login" switch enables/disables this unit (and
+# TypeOxide stops using its desktop autostart entry), so it only starts once.
+[Unit]
+Description=TypeOxide mechanical keyboard sounds
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.cargo/bin/typeoxide
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

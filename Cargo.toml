@@ -1,0 +1,95 @@
+[package]
+name = "typeoxide"
+version = "1.0.0"
+edition = "2024"
+authors = ["Rufus Shrestha"]
+license = "MIT"
+description = "Mechanical keyboard sounds for Linux, with Mechvibes soundpack support"
+keywords = ["keyboard", "sound", "mechvibes", "tray", "linux"]
+categories = ["multimedia::audio"]
+repository = "https://github.com/rufusshrestha/typeoxide"
+readme = "README.md"
+
+[dependencies]
+anyhow = "1.0.105"
+dirs = "7.0.0"
+eframe = { version = "0.37", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
+env_logger = { version = "0.11.12", default-features = false, features = ["auto-color", "humantime"] }
+evdev = "0.13.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+inotify = "0.11"
+ksni = { version = "0.3.8", features = ["blocking"] }
+libc = "0.2"
+log = "0.4.35"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "pollster"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "vorbis", "mp3", "wav", "flac"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.3"
+zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# Release packages: smallest binary (slow final link, ~1-2 min). Optimizing for size
+# ("s") saves ~2.3 MB over speed ("3"); TypeOxide's per-keypress work is tiny either way.
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+
+# Quick optimized builds while developing: `cargo install --path . --profile quick`
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+[dev-dependencies]
+egui_kittest = "0.37"
+tempfile = "3.27.0"
+
+# `cargo deb` (cargo-deb): Debian / Ubuntu package
+[package.metadata.deb]
+maintainer = "Rufus Shrestha"
+copyright = "2026, Rufus Shrestha"
+license-file = ["LICENSE.md", "0"]
+section = "sound"
+priority = "optional"
+extended-description = """\
+TypeOxide plays mechanical keyboard sounds as you type, on X11 and Wayland. \
+It runs in the background with a tray icon and a settings window, starts at \
+login, pauses while a microphone is in use, and plays Mechvibes soundpacks. \
+Your user must be in the `input` group to read the keyboard."""
+# $auto finds libasound; the settings window loads EGL and xkbcommon at runtime.
+depends = "$auto, libegl1, libxkbcommon0"
+recommends = "xdg-desktop-portal"
+assets = [
+    ["target/release/typeoxide", "usr/bin/", "755"],
+    ["packaging/typeoxide.desktop", "usr/share/applications/", "644"],
+    ["packaging/typeoxide.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
+    ["README.md", "usr/share/doc/typeoxide/", "644"],
+    ["CHANGELOG.md", "usr/share/doc/typeoxide/", "644"],
+    ["CONFIG.md", "usr/share/doc/typeoxide/", "644"],
+    ["typeoxide.toml.example", "usr/share/doc/typeoxide/", "644"],
+]
+
+# `cargo generate-rpm` (cargo-generate-rpm): Fedora / openSUSE / RHEL package
+[package.metadata.generate-rpm]
+license = "MIT"
+summary = "Mechanical keyboard sounds for Linux"
+assets = [
+    { source = "target/release/typeoxide", dest = "/usr/bin/typeoxide", mode = "755" },
+    { source = "packaging/typeoxide.desktop", dest = "/usr/share/applications/typeoxide.desktop", mode = "644" },
+    { source = "packaging/typeoxide.png", dest = "/usr/share/icons/hicolor/256x256/apps/typeoxide.png", mode = "644" },
+    { source = "README.md", dest = "/usr/share/doc/typeoxide/README.md", mode = "644", doc = true },
+    { source = "CHANGELOG.md", dest = "/usr/share/doc/typeoxide/CHANGELOG.md", mode = "644", doc = true },
+    { source = "CONFIG.md", dest = "/usr/share/doc/typeoxide/CONFIG.md", mode = "644", doc = true },
+    { source = "typeoxide.toml.example", dest = "/usr/share/doc/typeoxide/typeoxide.toml.example", mode = "644", doc = true },
+    { source = "LICENSE.md", dest = "/usr/share/licenses/typeoxide/LICENSE.md", mode = "644", doc = true },
+]
+
+# libasound is detected automatically; the settings window loads these at runtime.
+# Library names (not package names) work across Fedora, openSUSE and RHEL.
+[package.metadata.generate-rpm.requires]
+"libEGL.so.1()(64bit)" = "*"
+"libxkbcommon.so.0()(64bit)" = "*"

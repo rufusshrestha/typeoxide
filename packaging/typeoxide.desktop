@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=TypeOxide
+GenericName=Keyboard Sounds
+Comment=Mechanical keyboard sounds
+Exec=typeoxide
+Icon=typeoxide
+Terminal=false
+StartupWMClass=typeoxide
+Categories=Utility;Audio;
+Keywords=keyboard;sound;click;mechvibes;
+StartupNotify=false
